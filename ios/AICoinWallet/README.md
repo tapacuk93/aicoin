@@ -74,6 +74,16 @@ against the production proxy and asserts the balance updates — a real
 interop check between this app's CryptoKit signing and the Java server's
 `Signature.verify`, not just unit-tested logic in isolation.
 
+## Mac download (outside the App Store)
+
+`.github/workflows/wallet-mac-release.yml` builds the Mac Catalyst app with
+`scripts/release-mac.sh`. The app is signed with Developer ID, notarized and
+stapled, then attached as a `.dmg` and `.zip` to the GitHub release
+`wallet-mac-v<version>`. To release, run the workflow from the Actions tab or
+push such a tag. It needs an App Store Connect API key with the Admin role in
+the repository secrets `ASC_KEY_P8`, `ASC_KEY_ID` and `ASC_ISSUER_ID`. Locally,
+the script takes the same key as `ASC_KEY_PATH`/`ASC_KEY_ID`/`ASC_ISSUER_ID`.
+
 ## Notes
 
 - The proxy base URL is a hardcoded constant in `ProxyAPI.swift`

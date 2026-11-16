@@ -1,0 +1,93 @@
+# The AICoin Wallet Mac app as a direct download: Developer ID signed,
+# notarized and stapled, attached to a GitHub release as .dmg and .zip.
+#
+# Run it from the Actions tab with a version, or push a tag:
+#   git tag wallet-mac-v1.0.1 && git push origin wallet-mac-v1.0.1
+#
+# Needs an App Store Connect API key with the Admin role (Developer ID
+# signing is cloud-managed; the same key notarizes), as repository secrets:
+#   ASC_KEY_P8     contents of AuthKey_<id>.p8
+#   ASC_KEY_ID     the key ID
+#   ASC_ISSUER_ID  the issuer ID (Users and Access → Integrations)
+name: Wallet Mac release
+
+on:
+  push:
+    tags: ["wallet-mac-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 1.0.1 (tagged wallet-mac-v<version>)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wallet-mac-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/wallet-mac-v* ]]; then
+            v="${GITHUB_REF#refs/tags/wallet-mac-v}"
+          else
+            v="${{ inputs.version }}"
+          fi
+          [[ "$v" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "Bad version: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=wallet-mac-v$v" >> "$GITHUB_OUTPUT"
+
+      - name: Newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: Tools
+        run: brew install xcodegen
+
+      - name: API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          [[ -n "$ASC_KEY_P8" ]] || { echo "Secret ASC_KEY_P8 is not set"; exit 1; }
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Build, sign, notarize
+        working-directory: ios/AICoinWallet
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}${{ github.run_attempt }}
+          OUT: ${{ runner.temp }}/out
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/release-mac.sh
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          files=("$RUNNER_TEMP"/out/*.dmg "$RUNNER_TEMP"/out/*.zip)
+          notes="AICoin Wallet $VERSION for Mac (Apple silicon and Intel; macOS 14 or later). Signed with Developer ID and notarized by Apple. Open the .dmg and drag AICoin Wallet to Applications."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" \
+              --title "AICoin Wallet $VERSION for Mac" --notes "$notes"
+          fi
+
+      - name: Clean up key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
