@@ -80,9 +80,16 @@ interop check between this app's CryptoKit signing and the Java server's
 `scripts/release-mac.sh`. The app is signed with Developer ID, notarized and
 stapled, then attached as a `.dmg` and `.zip` to the GitHub release
 `wallet-mac-v<version>`. To release, run the workflow from the Actions tab or
-push such a tag. It needs an App Store Connect API key with the Admin role in
-the repository secrets `ASC_KEY_P8`, `ASC_KEY_ID` and `ASC_ISSUER_ID`. Locally,
-the script takes the same key as `ASC_KEY_PATH`/`ASC_KEY_ID`/`ASC_ISSUER_ID`.
+push such a tag.
+
+Signing is manual, because only the Account Holder can use cloud-managed
+Developer ID certificates. The repository secrets hold the Developer ID
+Application `.p12` and its password (`DEVID_P12`, `DEVID_P12_PASSWORD`), the
+Mac Catalyst Developer ID profile (`DEVID_PROFILE`), and an App Store Connect
+API key for notarization (`ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`). The
+script header lists the matching variables for a local run. The certificate
+expires on 2027-12-22. After that, make a new one with the same profile type
+and update the three `DEVID_` secrets.
 
 ## Notes
 

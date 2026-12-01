@@ -4,11 +4,15 @@
 # Run it from the Actions tab with a version, or push a tag:
 #   git tag wallet-mac-v1.0.1 && git push origin wallet-mac-v1.0.1
 #
-# Needs an App Store Connect API key with the Admin role (Developer ID
-# signing is cloud-managed; the same key notarizes), as repository secrets:
-#   ASC_KEY_P8     contents of AuthKey_<id>.p8
-#   ASC_KEY_ID     the key ID
-#   ASC_ISSUER_ID  the issuer ID (Users and Access → Integrations)
+# Repository secrets:
+#   DEVID_P12           base64 of the "Developer ID Application" .p12 (cert + key)
+#   DEVID_P12_PASSWORD  its password
+#   DEVID_PROFILE       base64 of the Mac Catalyst Developer ID provisioning profile
+#   ASC_KEY_P8          contents of an App Store Connect API key (notarization)
+#   ASC_KEY_ID          the key ID
+#   ASC_ISSUER_ID       the issuer ID (Users and Access → Integrations)
+# Only the Account Holder can use cloud-managed Developer ID signing, so the
+# certificate is a real one, kept in these secrets.
 name: Wallet Mac release
 
 on:
@@ -55,12 +59,18 @@ jobs:
       - name: Tools
         run: brew install xcodegen
 
-      - name: API key
+      - name: Signing material
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DEVID_P12: ${{ secrets.DEVID_P12 }}
+          DEVID_PROFILE: ${{ secrets.DEVID_PROFILE }}
         run: |
-          [[ -n "$ASC_KEY_P8" ]] || { echo "Secret ASC_KEY_P8 is not set"; exit 1; }
+          for s in ASC_KEY_P8 DEVID_P12 DEVID_PROFILE; do
+            [[ -n "${!s}" ]] || { echo "Secret $s is not set"; exit 1; }
+          done
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$DEVID_P12" | base64 -D > "$RUNNER_TEMP/devid.p12"
+          printf '%s' "$DEVID_PROFILE" | base64 -D > "$RUNNER_TEMP/devid.provisionprofile"
 
       - name: Build, sign, notarize
         working-directory: ios/AICoinWallet
@@ -71,6 +81,9 @@ jobs:
           ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVID_P12_PATH: ${{ runner.temp }}/devid.p12
+          DEVID_P12_PASSWORD: ${{ secrets.DEVID_P12_PASSWORD }}
+          DEVID_PROFILE_PATH: ${{ runner.temp }}/devid.provisionprofile
         run: scripts/release-mac.sh
 
       - name: Release
@@ -88,6 +101,6 @@ jobs:
               --title "AICoin Wallet $VERSION for Mac" --notes "$notes"
           fi
 
-      - name: Clean up key
+      - name: Clean up signing material
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/devid.p12" "$RUNNER_TEMP/devid.provisionprofile"
