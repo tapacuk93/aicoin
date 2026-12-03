@@ -186,6 +186,10 @@ pricing:
         # OpenAI reprices; an image recorded at a tenth of its cost is published as the coin price.
         gpt-image-1:      { usdPerCall: 0.042 }
         gpt-image-1-mini: { usdPerCall: 0.015 }
+        # gpt-image-1 and -mini answer "model does not exist" since 2026-12; gpt-image-2 replaced
+        # them. OpenAI prices it by tokens only ($30 per million image output tokens): a medium
+        # 1536x1024 picture (~1584 tokens) is about $0.048. An estimate: check it against the bill.
+        gpt-image-2:      { usdPerCall: 0.048 }
         gpt-4o-mini-tts:  { usdPerCall: 0.015 }
     google:
       inputUsdPerMillionTokens: 0.30
@@ -327,7 +331,7 @@ capabilities:
     escalation: true
   image:
     models:
-      openai: gpt-image-1-mini                       # AICOIN_PROXY_OPENAI_IMAGE_MODEL
+      openai: gpt-image-2                            # AICOIN_PROXY_OPENAI_IMAGE_MODEL
       stability: stable-diffusion-xl-1024-v1-0       # AICOIN_PROXY_STABILITY_IMAGE_MODEL
   audio:
     models:
